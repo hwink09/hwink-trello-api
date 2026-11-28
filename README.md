@@ -33,6 +33,17 @@ $ pnpm install
 
 ## Compile and run the project
 
+For local development, copy `.env.example` to `.env.dev` and fill in
+`CLIENT_URL`, `DB_USERNAME`, `DB_PASSWORD`, and `DB_NAME`. Use comma-separated
+HTTP(S) origins for `CLIENT_URL` and `CORS_OTHER_URL`. Leave `CORS_OTHER_URL`
+empty if you do not need any extra origins.
+
+The application reads `.env.dev` before `.env` in development and `.env.prod`
+before `.env` in production. Environment variables supplied to the process
+take precedence over either file. `start:prod` defaults `NODE_ENV` to
+`production` before loading the application. When you launch the built app
+directly, set `NODE_ENV=production` in the runtime environment.
+
 ```bash
 # development
 $ pnpm run start
@@ -41,6 +52,7 @@ $ pnpm run start
 $ pnpm run start:dev
 
 # production mode
+$ pnpm run build
 $ pnpm run start:prod
 ```
 
