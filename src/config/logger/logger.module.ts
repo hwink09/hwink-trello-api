@@ -34,8 +34,16 @@ import type { Env } from '../env.validation.js';
             redact: {
               paths: [
                 'req.headers.authorization',
+                'req.headers["proxy-authorization"]',
+                'req.headers["x-internal-secret"]',
                 'req.headers.cookie',
                 'req.body.password',
+                'req.body.token',
+                'req.body.sessionToken',
+                'req.body.accessToken',
+                'req.body.refreshToken',
+                'req.body.idToken',
+                'req.body.url',
                 'res.headers["set-cookie"]',
               ],
               censor: '[REDACTED]',

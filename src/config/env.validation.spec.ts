@@ -7,6 +7,10 @@ const requiredEnv = {
   DB_USERNAME: 'test',
   DB_PASSWORD: 'test',
   DB_NAME: 'test',
+  SMTP_USER: 'sender@example.test',
+  SMTP_PASS: 'test-only-smtp-password',
+  SMTP_FROM: 'sender@example.test',
+  INTERNAL_API_SECRET: 'test_only_internal_secret_0123456789',
 };
 
 describe('validateEnv', () => {
@@ -35,6 +39,38 @@ describe('validateEnv', () => {
     expect(env.CORS_OTHER_URL).toEqual([]);
   });
 
+  it('allows test mode without SMTP credentials and the internal secret', () => {
+    const env = validateEnv({
+      ...requiredEnv,
+      NODE_ENV: 'test',
+      SMTP_USER: undefined,
+      SMTP_PASS: undefined,
+      SMTP_FROM: undefined,
+      INTERNAL_API_SECRET: undefined,
+    });
+
+    expect(env.SMTP_PASS).toBeUndefined();
+    expect(env.INTERNAL_API_SECRET).toBeUndefined();
+  });
+
+  it.each(['development', 'production'])(
+    'requires email credentials and the internal secret in %s',
+    (NODE_ENV) => {
+      expect(() =>
+        validateEnv({
+          ...requiredEnv,
+          NODE_ENV,
+          SMTP_USER: undefined,
+          SMTP_PASS: undefined,
+          SMTP_FROM: undefined,
+          INTERNAL_API_SECRET: undefined,
+        }),
+      ).toThrow(
+        /SMTP_USER[\s\S]*SMTP_PASS[\s\S]*SMTP_FROM[\s\S]*INTERNAL_API_SECRET/,
+      );
+    },
+  );
+
   it.each([
     ['PORT', ''],
     ['PORT', '65536'],
@@ -44,6 +80,10 @@ describe('validateEnv', () => {
     ['CLIENT_URL', ', ,'],
     ['CORS_OTHER_URL', 'https://example.com/dashboard'],
     ['CORS_OTHER_URL', 'ftp://example.com'],
+    ['SMTP_USER', 'invalid-address'],
+    ['SMTP_PASS', '  '],
+    ['SMTP_FROM', 'invalid-address'],
+    ['INTERNAL_API_SECRET', 'short'],
   ])('rejects unusable %s values', (key, value) => {
     expect(() => validateEnv({ ...requiredEnv, [key]: value })).toThrow(key);
   });

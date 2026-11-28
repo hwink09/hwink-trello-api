@@ -29,8 +29,9 @@ decisions and [Architecture](ARCHITECTURE.md) for implementation evidence.
 
 - **Status** — Completed for database infrastructure. Application connection,
   startup and shutdown, and the compiled ESM CLI were verified with an isolated
-  PostgreSQL 19 instance. The PostgreSQL 16 Compose service remains unverified
-  in that environment because Docker access was unavailable.
+  PostgreSQL 19 instance. The Phase 2 verification also applied both migrations
+  and passed the integration suite on PostgreSQL 16.15 in an isolated Compose
+  project.
 - **Objective** — Provide a reproducible PostgreSQL foundation for features.
 - **Deliverables** — TypeORM connection through typed configuration and an
   explicit entity list, a shared UUIDv7 base entity, a migration that installs
@@ -41,20 +42,35 @@ decisions and [Architecture](ARCHITECTURE.md) for implementation evidence.
   and automatic migrations disabled. Build, type check, type-aware lint, unit
   tests, HTTP E2E tests, and database integration tests passed. The CLI checks
   covered status, schema diff, and applying, reverting, and reapplying the
-  UUIDv7 migration on isolated PostgreSQL. Generation and application of a
-  business schema migration are deferred until the first business entity.
+  UUIDv7 migration on isolated PostgreSQL. Phase 2 adds the first business
+  schema migration.
 
-## Phase 2 — Authentication and users
+## Phase 2 — Users, session authentication, and email
 
-- **Status** — Requires approval. Authentication and account policies are open.
-- **Objective** — Establish a verified identity and account lifecycle.
-- **Deliverables** — User persistence, registration, sign-in, approved session
-  or token management, current-user operations, and account security controls.
-- **Dependencies** — Phase 1 and owner approval of the authentication strategy
-  and first-release account operations.
-- **Acceptance criteria** — Approved account flows work against persistent data.
-  Protected routes reject invalid credentials, sensitive values are excluded
-  from responses and logs, and tests cover successful and denied operations.
+- **Status** — Completed for the approved NestJS scope. The Next.js Better
+  Auth account lifecycle and signed-cookie integration are future work.
+- **Objective** — Establish the shared PostgreSQL identity schema and read-only
+  session authentication.
+- **Deliverables** — Four identity tables, current-user and session endpoints,
+  authentication and system-role guards, internal Gmail SMTP endpoints, an
+  explicit development user seed, and development Swagger UI and OpenAPI JSON.
+- **Dependencies** — Phase 1 database infrastructure. The future Next.js
+  integration must configure the shared schema and own account and session lifecycle.
+- **Acceptance criteria** — PostgreSQL generates UUIDv7 IDs and enforces auth
+  constraints. Protected routes reject invalid credentials, read-only routes
+  return safe user and session metadata, and internal mail reports SMTP failures.
+  The served OpenAPI document covers all three public Auth routes and their
+  HTTP 200 variants, excludes internal email, and is disabled in production.
+- **Verification** — Build, TypeScript, type-aware lint and Prettier checks for
+  the changed TypeScript files passed. On Windows, the standard Vitest commands
+  stopped at Rolldown binding initialization. A temporary compiled JavaScript
+  and WASI run passed 43 unit tests, 27 HTTP E2E tests, and 5 PostgreSQL
+  integration tests. Both migrations and the TypeORM schema comparison passed
+  on PostgreSQL 16.15 using an isolated Compose project. The compiled app
+  served both documentation routes in development and answered 404 in
+  production. Chrome completed **Authorize** and **Try it out** against a
+  temporary PostgreSQL session.
+- **Remaining limits** — SMTP verification uses a mocked transport.
 
 ## Phase 3 — Workspaces and membership
 

@@ -1,5 +1,9 @@
 import { ConfigService } from '@nestjs/config';
 import { DataSource } from 'typeorm';
+import { Account } from '../../app/auth/entities/account.entity.js';
+import { Session } from '../../app/auth/entities/session.entity.js';
+import { Verification } from '../../app/auth/entities/verification.entity.js';
+import { User } from '../../app/user/entities/user.entity.js';
 import { validateDatabaseEnv } from '../env.validation.js';
 import { createDatabaseOptions } from './database.config.js';
 import { PostgresDataSource } from './postgres-data-source.js';
@@ -25,12 +29,12 @@ describe('TypeOrmConfigService', () => {
       username: 'test-user',
       password: 'test-password',
       database: 'test-db',
-      entities: [],
       synchronize: false,
       migrationsRun: false,
       logging: false,
       installExtensions: false,
     });
+    expect(options.entities).toEqual([User, Account, Session, Verification]);
     expect(options).not.toHaveProperty('autoLoadEntities');
   });
 

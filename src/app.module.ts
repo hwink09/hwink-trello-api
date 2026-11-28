@@ -9,6 +9,9 @@ import { AppThrottlerModule } from './config/throttler/throttler.module.js';
 import { APP_GUARD, APP_FILTER } from '@nestjs/core';
 import { ThrottlerGuard } from '@nestjs/throttler';
 import { AllExceptionsFilter } from './core/filters/all-exceptions.filter.js';
+import { AuthModule } from './app/auth/auth.module.js';
+import { EmailModule } from './app/email/email.module.js';
+import { UserModule } from './app/user/user.module.js';
 
 const envFilePaths = getEnvFilePaths();
 
@@ -27,6 +30,9 @@ const envFilePaths = getEnvFilePaths();
     PinoLoggerModule,
     AppThrottlerModule,
     DatabaseModule,
+    UserModule,
+    AuthModule,
+    EmailModule,
   ],
   providers: [
     {

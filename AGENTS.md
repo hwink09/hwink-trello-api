@@ -49,7 +49,7 @@ Read the sections relevant to the task. Follow any applicable nested `AGENTS.md`
 - Keep application setup in `src/bootstrap/`, infrastructure configuration in
   `src/config/`, cross-cutting HTTP components in `src/core/`, and reusable
   utilities without business ownership in `src/shared/`.
-- Put new business features in `src/modules/<feature>/` unless an approved design
+- Put new business features in `src/app/<feature>/` unless an approved design
   specifies another boundary. Export only the providers other modules need.
   Avoid circular imports and direct access to another feature's persistence.
 - Keep controllers thin. Put business rules in services and persistence mappings
@@ -66,6 +66,9 @@ Read the sections relevant to the task. Follow any applicable nested `AGENTS.md`
   validation, and the existing exception filter and error payload.
 - Validate body, query, and route inputs. Use resource-oriented routes, fitting
   status codes, and bounded pagination where needed.
+- Document every new public endpoint in Swagger/OpenAPI with a stable operation
+  ID, accurate response schemas, and relevant centralized `ResEx` examples.
+  Exclude internal endpoints from public Swagger documentation.
 - Enforce resource-level authorization for workspaces, boards, lists, and cards.
   Scope reads and writes to the caller's permitted resources.
 - Use typed `ConfigService` and the existing Zod schema. Update `.env.example`

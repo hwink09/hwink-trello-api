@@ -26,7 +26,8 @@
     "migration:generate": "pnpm typeorm migration:generate -d dist/database/data-source.js",
     "migration:run": "pnpm typeorm migration:run -d dist/database/data-source.js",
     "migration:revert": "pnpm typeorm migration:revert -d dist/database/data-source.js",
-    "migration:show": "pnpm typeorm migration:show -d dist/database/data-source.js"
+    "migration:show": "pnpm typeorm migration:show -d dist/database/data-source.js",
+    "seed:users": "node dist/database/seeds/seed-users.js"
   },
   "dependencies": {
     "@nestjs/common": "^12.0.1",
@@ -40,6 +41,7 @@
     "class-validator": "^0.15.1",
     "cookie-parser": "^1.4.7",
     "nestjs-pino": "^5.3.2",
+    "nodemailer": "10.6.1",
     "pg": "^8.23.1",
     "pino-http": "^11.0.0",
     "reflect-metadata": "^0.2.2",

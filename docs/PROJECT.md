@@ -37,7 +37,7 @@ and lifecycle details depend on approved use cases.
 
 ## Proposed MVP
 
-- Register, sign in, and manage the current account through an approved authentication strategy.
+- Register, sign in, and manage the current account through the Next.js server's Better Auth integration.
 - Manage workspaces and their memberships using the agreed invitation and role policies.
 - Manage boards and apply approved membership and visibility rules.
 - Manage lists and cards, including ordering and movement within a board.
@@ -50,6 +50,19 @@ Consider attachments, activity history, richer notifications, real-time
 collaboration, search and advanced filtering, templates, automation, and
 reporting after the core workflow is stable. The
 [Roadmap](ROADMAP.md) proposes the sequence and approval points.
+
+## Identity and system roles
+
+The NestJS API serves user information, reads active PostgreSQL sessions,
+enforces system roles, and delivers verification and password-reset emails
+for the Next.js server. Next.js will own account registration, sign-in and
+sign-out, password handling, session issuance and revocation, verification,
+and account recovery through Better Auth.
+
+The system roles are `admin` and `client`. New user rows default to
+`client`. System roles apply across the API, and Phase 2 exposes no role
+management endpoint. Workspace and board membership permissions have their own
+future policies. See [Architecture](ARCHITECTURE.md#shared-authentication-schema).
 
 ## Business rules
 
@@ -82,13 +95,13 @@ reporting after the core workflow is stable. The
 
 The project owner needs to approve these decisions before the affected features are implemented.
 
-| Decision                  | Questions to resolve                                                                                                  |
-| ------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| MVP boundaries            | Which account operations and collaboration features are essential for the first release?                              |
-| Authentication            | Which sign-in methods and session or token model will clients use? What recovery and revocation behavior is required? |
-| Workspace and board roles | Who can manage resources, change memberships, assign cards, or transfer ownership?                                    |
-| Board visibility          | Which board visibility levels and guest access rules are supported?                                                   |
-| Invitations               | Who can invite a member, how do they accept or decline, and when does the invitation expire?                          |
-| Ordering and movement     | What ordering guarantees do concurrent clients see? Are cross-board moves in scope?                                   |
-| Archive and deletion      | What can be archived, restored, or deleted, and what happens to related resources?                                    |
-| Real-time collaboration   | Which changes need live updates, who may receive them, and when should clients resynchronize?                         |
+| Decision                  | Questions to resolve                                                                                     |
+| ------------------------- | -------------------------------------------------------------------------------------------------------- |
+| MVP boundaries            | Which account operations and collaboration features are essential for the first release?                 |
+| Account lifecycle         | Which sign-in, recovery, and revocation policies will the Next.js integration use for the first release? |
+| Workspace and board roles | Who can manage resources, change memberships, assign cards, or transfer ownership?                       |
+| Board visibility          | Which board visibility levels and guest access rules are supported?                                      |
+| Invitations               | Who can invite a member, how do they accept or decline, and when does the invitation expire?             |
+| Ordering and movement     | What ordering guarantees do concurrent clients see? Are cross-board moves in scope?                      |
+| Archive and deletion      | What can be archived, restored, or deleted, and what happens to related resources?                       |
+| Real-time collaboration   | Which changes need live updates, who may receive them, and when should clients resynchronize?            |

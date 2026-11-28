@@ -52,15 +52,33 @@ export const envSchema = z.object({
   THROTTLE_LIMIT: z.coerce.number().int().positive().default(60),
 
   // Email (SMTP)
-  // SMTP_USER: z.email(),
-  // SMTP_PASS: z.string().min(1),
-  // SMTP_FROM: z.email(),
+  SMTP_USER: z.email().optional(),
+  SMTP_PASS: z.string().regex(/\S/, 'Expected an SMTP password').optional(),
+  SMTP_FROM: z.email().optional(),
 
   // Internal API
-  // INTERNAL_API_SECRET: z.string().min(32),
+  INTERNAL_API_SECRET: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{32,256}$/, 'Expected 32–256 base64url characters')
+    .optional(),
 });
 
-export type Env = z.infer<typeof envSchema>;
+const appEnvSchema = envSchema.superRefine((env, context) => {
+  if (env.NODE_ENV === 'test') return;
+
+  const required = [
+    'SMTP_USER',
+    'SMTP_PASS',
+    'SMTP_FROM',
+    'INTERNAL_API_SECRET',
+  ] as const;
+  for (const key of required) {
+    if (!env[key])
+      context.addIssue({ code: 'custom', path: [key], message: 'Required' });
+  }
+});
+
+export type Env = z.infer<typeof appEnvSchema>;
 
 const databaseEnvSchema = envSchema.pick({
   NODE_ENV: true,
@@ -74,7 +92,7 @@ const databaseEnvSchema = envSchema.pick({
 export type DatabaseEnv = z.infer<typeof databaseEnvSchema>;
 
 export function validateEnv(config: Record<string, unknown>): Env {
-  return parseEnv(envSchema, config);
+  return parseEnv(appEnvSchema, config);
 }
 
 export function validateDatabaseEnv(

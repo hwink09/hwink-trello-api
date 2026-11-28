@@ -33,8 +33,12 @@ $ pnpm install
 
 ## Compile and run the project
 
-For local development, copy `.env.example` to `.env.dev` and fill in
+For local development, copy `.env.example` to `.env.dev`. Fill in
 `CLIENT_URL`, `DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, and `DB_NAME`.
+Set `SMTP_USER` to the Gmail login address, `SMTP_PASS` to its app password,
+and `SMTP_FROM` to the account address or an authorized Gmail sender alias.
+Set `INTERNAL_API_SECRET` to a randomly generated base64url secret between 32
+and 256 characters. Share it only with the future Next.js server.
 Use comma-separated HTTP(S) origins for `CLIENT_URL` and `CORS_OTHER_URL`.
 Leave `CORS_OTHER_URL` empty if you do not need any extra origins.
 
@@ -105,8 +109,8 @@ These three commands take no positional arguments and use
 `dist/database/migrations/`.
 
 Apply the migrations to a new database before using it. The initial migration
-installs `generate_uuid_v7()`, the PostgreSQL default for primary keys that
-inherit from `BaseEntity`.
+installs `generate_uuid_v7()`. The next migration creates `user`, `account`,
+`session`, and `verification` with that default for their primary keys.
 
 In production, ship the build and run `pnpm migration:show` and
 `pnpm migration:run` as an explicit deployment step with `NODE_ENV=production`
@@ -114,6 +118,65 @@ and the target database settings. Production can use the prebuilt files and
 runtime dependencies. Application startup leaves schema synchronization and
 automatic migration execution disabled. See the
 [TypeORM migration workflow](https://typeorm.io/docs/migrations/executing/).
+
+## Swagger and OpenAPI
+
+With `NODE_ENV=development`, the default port is 8080. Open the
+[Swagger UI](http://localhost:8080/docs) or download the
+[OpenAPI JSON](http://localhost:8080/docs-json). Both routes are disabled in
+production and test. Public API routes retain the `/api/v1` prefix.
+
+Use **Authorize** in Swagger UI with the exact opaque session token stored in
+PostgreSQL. Swagger UI sends it as an HTTP Bearer credential. The three Auth
+read endpoints also accept unauthenticated requests and document both HTTP 200
+response variants.
+
+Public endpoints use stable operation IDs, response schemas with
+`@ApiProperty` metadata on response DTOs, and centralized `ResEx` examples
+grouped by feature in [response-examples.ts](src/swagger/response-examples.ts).
+See the [Phase 2 verification status](docs/ROADMAP.md#phase-2--users-session-authentication-and-email).
+
+## Authentication and internal email
+
+NestJS reads existing sessions from PostgreSQL. Next.js will use Better Auth
+to manage registration, sign-in and sign-out, session issuance and revocation,
+passwords, and email verification. See the
+[shared table mappings and integration requirements](docs/ARCHITECTURE.md#shared-authentication-schema).
+
+| Method | Route under `/api/v1`            | Result                                              |
+| ------ | -------------------------------- | --------------------------------------------------- |
+| GET    | `/auth/me`                       | Current user and authentication status              |
+| GET    | `/auth/session`                  | Current user and session expiry for a valid session |
+| GET    | `/auth/check`                    | Authentication status and a user or `null`          |
+| POST   | `/internal/email/verification`   | Submit a verification email to Gmail SMTP           |
+| POST   | `/internal/email/password-reset` | Submit a reset email to Gmail SMTP                  |
+
+The read-only endpoints accept one `Authorization: Bearer <token>` header
+with the exact stored opaque session token. They return HTTP 200 with
+`authenticated: false` for absent, invalid, or expired sessions. Protected feature
+routes can use `AuthGuard` and `RolesWithGuard` for HTTP 401 and 403 behavior.
+Signed Better Auth cookie support is deferred to the Next.js integration.
+
+Internal email calls require `x-internal-secret` and a JSON body with `to`,
+`name`, and `url`. Use a URL whose origin is in `CLIENT_URL`, with HTTPS in
+production. Each route allows 10 attempts per IP per minute. HTTP 200 with
+`{ "success": true }` means SMTP accepted the message. SMTP rejection or
+failure returns HTTP 502. Internal routes are excluded from OpenAPI.
+
+## Development user seed
+
+Build and migrate a dedicated development database first. Set
+`NODE_ENV=development` explicitly in the current shell and pass the exact
+authorized database name configured as `DB_NAME`.
+
+```bash
+NODE_ENV=development pnpm seed:users --database hwink_trello_dev
+```
+
+In PowerShell, set `$env:NODE_ENV = 'development'` before running the command.
+The seed inserts one `admin` and four `client` user fixtures with verified
+email addresses. Reruns preserve any row with an existing email. These users
+need credentials provisioned by the future Next.js integration before sign-in.
 
 ## Run tests
 
@@ -133,8 +196,12 @@ suite, provision a dedicated PostgreSQL database and apply migrations with
 `pnpm build` and `pnpm migration:run` using that database as the target in
 `DB_*`. Then supply `TEST_DB_HOST`, `TEST_DB_PORT`, `TEST_DB_USERNAME`,
 `TEST_DB_PASSWORD`, and `TEST_DB_NAME` for the same database in the process
-environment and run `pnpm test:db`. The suite initializes the app, verifies
-that PostgreSQL generates UUIDv7, and closes the connection.
+environment and run `pnpm test:db`. The suite verifies UUIDv7, mappings,
+constraints, session lookup and deletion, migration rollback, and seed
+idempotency. Schema rollback and fixture changes run inside transactions.
+HTTP tests use mocked SMTP. The Auth and Email HTTP suite also checks the
+served Swagger UI and JSON, both Auth response variants, and route availability
+by environment. Test mode can run without SMTP configuration.
 
 ## Deployment
 
