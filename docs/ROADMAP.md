@@ -27,16 +27,22 @@ decisions and [Architecture](ARCHITECTURE.md) for implementation evidence.
 
 ## Phase 1 — Database infrastructure
 
-- **Status** — Planned. Compose, required environment fields, and TypeORM
-  dependencies are present. Database wiring and migration tooling are pending.
+- **Status** — Completed for database infrastructure. Application connection,
+  startup and shutdown, and the compiled ESM CLI were verified with an isolated
+  PostgreSQL 19 instance. The PostgreSQL 16 Compose service remains unverified
+  in that environment because Docker access was unavailable.
 - **Objective** — Provide a reproducible PostgreSQL foundation for features.
-- **Deliverables** — TypeORM connection through typed configuration, a
-  PostgreSQL migration workflow, and isolated database integration tests.
-- **Dependencies** — Phase 0 and agreement on migration execution and test database provisioning.
+- **Deliverables** — TypeORM connection through typed configuration and an
+  explicit entity list, a shared UUIDv7 base entity, a migration that installs
+  the ID generator, and an opt-in database integration suite.
+- **Dependencies** — Phase 0 and isolated PostgreSQL for database integration checks.
 - **Acceptance criteria** — The app connects to local PostgreSQL with validated
-  configuration. The migration workflow applies the schema to a clean test
-  database with production synchronization disabled. Tests exercise a real
-  PostgreSQL connection with isolated data.
+  configuration, closes the connection at shutdown, and leaves synchronization
+  and automatic migrations disabled. Build, type check, type-aware lint, unit
+  tests, HTTP E2E tests, and database integration tests passed. The CLI checks
+  covered status, schema diff, and applying, reverting, and reapplying the
+  UUIDv7 migration on isolated PostgreSQL. Generation and application of a
+  business schema migration are deferred until the first business entity.
 
 ## Phase 2 — Authentication and users
 

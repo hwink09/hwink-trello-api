@@ -5,7 +5,7 @@
 The project uses a single deployable NestJS REST backend on Express. Business
 capabilities should evolve as feature modules inside that modular monolith.
 One deployable backend keeps releases and operations manageable for a small
-team. The planned PostgreSQL integration will support transactions across
+team. The PostgreSQL integration supports transactions across
 related records. Nest modules define provider ownership and access as features
 grow.
 
@@ -14,8 +14,8 @@ grow.
 | Area            | Verified implementation                                                                                                                                                                                                                                                              |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Bootstrap       | [main.ts](../src/main.ts) creates the Express application, attaches the Pino logger, calls shared HTTP setup, enables shutdown hooks, and listens on the validated port. The default port is 8080.                                                                                   |
-| Root wiring     | [AppModule](../src/app.module.ts) registers global configuration, logging, a throttling guard, and an exception filter. The app registers no controllers. The HTTP probe controller lives in the E2E suite.                                                                          |
-| Environment     | [Zod schema](../src/config/env.validation.ts) validates and coerces configuration. The root module selects `.env.dev` or `.env.prod`, with `.env` as a fallback, according to the process environment. Process environment values take precedence. Test mode skips dotenv files.     |
+| Root wiring     | [AppModule](../src/app.module.ts) registers global configuration, PostgreSQL, logging, a throttling guard, and an exception filter. The app registers no controllers. The HTTP probe controller lives in the E2E suite.                                                              |
+| Environment     | [Zod schema](../src/config/env.validation.ts) validates and coerces configuration. The app and migration CLI share selection of `.env.dev` or `.env.prod`, with `.env` as a fallback. Process environment values take precedence. Test mode skips dotenv files.                      |
 | HTTP setup      | [setupApp](../src/bootstrap/setup-app.ts) installs correlation IDs, credentialed CORS from validated origin lists, cookie parsing, the global validation pipe, and URI versioning. Cookie parsing provides HTTP infrastructure. An authentication integration is pending.            |
 | Logging         | [Pino configuration](../src/config/logger/logger.module.ts) uses pretty debug output in development and structured info logs otherwise. It strips query strings from logged request URLs and redacts authorization and cookie headers, request body passwords, and response cookies. |
 | Correlation IDs | [Middleware](../src/core/middlewares/correlation-id.middleware.ts) accepts a valid `x-request-id` or generates a UUID. It sets the request ID and returns it in the response header. CORS exposes that header to allowed browser clients.                                            |
@@ -27,17 +27,17 @@ grow.
 These are the resolved versions in [pnpm-lock.yaml](../pnpm-lock.yaml) for the
 ranges in [package.json](../package.json).
 
-| Area                         | Version and status                                                                                                                                                                                                                 |
-| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Runtime and package manager  | Node.js 24 LTS is the target and Node 24 types are declared. The manifest leaves Node and pnpm versions unpinned. The pnpm lockfile and workspace configuration are present.                                                       |
-| Framework and HTTP           | Nest core and Express adapter 12.6.3 with Express 5.3.0. Wired at bootstrap.                                                                                                                                                       |
-| Language and modules         | TypeScript 6.0.3, native ESM, NodeNext resolution, ES2023 target, and legacy decorators with emitted metadata. See [tsconfig.json](../tsconfig.json) and [tsconfig.build.json](../tsconfig.build.json).                            |
-| Configuration and validation | Nest Config 12.1.1 and Zod 4.6.7 for environment configuration. class-validator 0.15.1 and class-transformer 0.5.1 for the global DTO pipe.                                                                                        |
-| Logging and throttling       | nestjs-pino 5.3.2 with Pino 10.4.0 and pino-http 11.0.0. Nest Throttler 6.8.0 is registered.                                                                                                                                       |
-| Persistence                  | Local PostgreSQL 16 Compose service plus required DB connection fields at startup. `@nestjs/typeorm` 12.0.3, TypeORM 1.1.3, and pg 8.23.1 are declared and resolved. Application connection, entities, and migrations are pending. |
-| API documentation            | `@nestjs/swagger` 12.1.3 is declared and resolved. OpenAPI generation and serving are pending.                                                                                                                                     |
-| Tests and code quality       | Vitest 4.1.12, Vite 8.4.0, Supertest 7.3.2, Oxlint 1.95.0, and Prettier 3.10.1 have repository configuration or scripts.                                                                                                           |
-| Production integrations      | Shutdown hooks and Pino logging are wired. The Nest CLI exposes a deploy script and declares Mau tooling. Production deployment, health endpoints, and NestJS Observe have no implementation in source.                            |
+| Area                         | Version and status                                                                                                                                                                                                                                                   |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Runtime and package manager  | Node.js 24 LTS is the target and Node 24 types are declared. The manifest leaves Node and pnpm versions unpinned. The pnpm lockfile and workspace configuration are present.                                                                                         |
+| Framework and HTTP           | Nest core and Express adapter 12.6.3 with Express 5.3.0. Wired at bootstrap.                                                                                                                                                                                         |
+| Language and modules         | TypeScript 6.0.3, native ESM, NodeNext resolution, ES2023 target, and legacy decorators with emitted metadata. See [tsconfig.json](../tsconfig.json) and [tsconfig.build.json](../tsconfig.build.json).                                                              |
+| Configuration and validation | Nest Config 12.1.1 and Zod 4.6.7 for environment configuration. class-validator 0.15.1 and class-transformer 0.5.1 for the global DTO pipe.                                                                                                                          |
+| Logging and throttling       | nestjs-pino 5.3.2 with Pino 10.4.0 and pino-http 11.0.0. Nest Throttler 6.8.0 is registered.                                                                                                                                                                         |
+| Persistence                  | PostgreSQL 16 Compose service for local development. `@nestjs/typeorm` 12.0.3, TypeORM 1.1.3, and pg 8.23.1 are wired at startup. The migration CLI uses the compiled data source and installs the UUIDv7 generator. Business mappings start with the first feature. |
+| API documentation            | `@nestjs/swagger` 12.1.3 is declared and resolved. OpenAPI generation and serving are pending.                                                                                                                                                                       |
+| Tests and code quality       | Vitest 4.1.12, Vite 8.4.0, Supertest 7.3.2, Oxlint 1.95.0, and Prettier 3.10.1 have repository configuration or scripts.                                                                                                                                             |
+| Production integrations      | Shutdown hooks and Pino logging are wired. The Nest CLI exposes a deploy script and declares Mau tooling. Production deployment, health endpoints, and NestJS Observe have no implementation in source.                                                              |
 
 ## Directory structure
 
@@ -61,8 +61,15 @@ Build output, installed packages, and local environment files are omitted.
 │   ├── bootstrap/
 │   │   └── setup-app.ts
 │   ├── config/
+│   │   ├── env.files.ts
 │   │   ├── env.validation.ts
 │   │   ├── env.validation.spec.ts
+│   │   ├── database/
+│   │   │   ├── database.config.ts
+│   │   │   ├── database.module.ts
+│   │   │   ├── postgres-data-source.ts
+│   │   │   ├── typeorm-config.service.ts
+│   │   │   └── typeorm-config.service.spec.ts
 │   │   ├── logger/
 │   │   │   └── logger.module.ts
 │   │   └── throttler/
@@ -72,15 +79,21 @@ Build output, installed packages, and local environment files are omitted.
 │   │   │   └── all-exceptions.filter.ts
 │   │   └── middlewares/
 │   │       └── correlation-id.middleware.ts
+│   ├── database/
+│   │   ├── data-source.ts
+│   │   └── migrations/
 │   └── shared/
 │       ├── constants/
 │       │   └── correlation-id.ts
+│       ├── entities/
+│       │   └── base.entity.ts
 │       ├── helpers/
 │       │   └── api-error-response.ts
 │       └── utils/
 │           └── parse-env-origins.ts
 └── test/
-    └── app.e2e-spec.ts
+    ├── app.e2e-spec.ts
+    └── database.integration-spec.ts
 ```
 
 The inspected local checkout also has empty directories at `src/app/`,
@@ -91,8 +104,6 @@ Proposed additions under `src/`. Create a directory when approved code needs it.
 
 ```text
 src/
-├── config/
-│   └── database/       # Nest database wiring and migration configuration
 └── modules/
     ├── users/
     ├── auth/
@@ -158,17 +169,32 @@ filter. Return each endpoint's successful response according to its contract.
 ## Database architecture
 
 [Development Compose](../docker-compose.dev.yml) describes a PostgreSQL 16
-service and data volume. The validated `DB_HOST`, `DB_PORT`, `DB_USERNAME`,
-`DB_PASSWORD`, and `DB_NAME` fields prepare for integration. The database
-pooling, schema synchronization, SMTP, and internal API fields also listed in
-[the environment example](../.env.example) are inactive. The current application
-and E2E suite need valid configuration values and make no database connection.
+service and data volume. The app uses the validated `DB_HOST`, `DB_PORT`,
+`DB_USERNAME`, `DB_PASSWORD`, and `DB_NAME` values to populate the `database`
+namespace in the global `ConfigModule`. `DatabaseModule` injects this namespace
+through `TypeOrmConfigService` and registers PostgreSQL through
+`TypeOrmModule.forRootAsync()`. Startup waits for the connection and stops on
+initialization failure with a diagnostic that omits the driver's connection
+details. The existing Nest shutdown hooks close the data source.
 
-For the TypeORM integration, put mappings under the feature that owns the data.
-Manage schema changes through migrations with synchronization disabled in
-production. Use database constraints to enforce approved uniqueness and
-relationships. Choose indexes for actual filter, join, and ordering patterns.
-Use parameterized queries, bound result sizes, and avoid N+1 query patterns.
+Features own their `*.entity.ts` mappings and register repository providers with
+`TypeOrmModule.forFeature()`. Register each entity class in the shared `entities`
+list in `database.config.ts` so the application and CLI use the same metadata.
+The standalone CLI data source validates the database subset of the same Zod
+schema and discovers compiled migrations under `dist/database/migrations/`.
+Both paths disable schema synchronization and automatic migrations. Apply schema
+changes with the [migration workflow](../README.md#database-migrations).
+
+The shared abstract `BaseEntity` provides a UUIDv7 primary key and `timestamptz`
+columns for `created_at` and `updated_at`. A migration creates the PostgreSQL 16
+compatible `generate_uuid_v7()` column default. UUIDv7 IDs carry a millisecond
+timestamp prefix and random bits. Sort by an explicit timestamp or domain
+ordering column when order within a millisecond matters. Extension installation
+stays disabled at startup. [RFC 9562 UUIDv7 layout](https://www.rfc-editor.org/rfc/rfc9562.html#section-5.7)
+
+Use database constraints to enforce approved uniqueness and relationships.
+Choose indexes for actual filter, join, and ordering patterns. Use parameterized
+queries, bound result sizes, and avoid N+1 query patterns.
 
 Use the TypeORM transactional manager for operations that must commit together.
 Design the concurrency controls for card movement, list ordering, and membership
@@ -197,13 +223,18 @@ and role enforcement design depend on the approved
   collects `*.e2e-spec.ts` files. The [HTTP suite](../test/app.e2e-spec.ts) uses
   Nest testing utilities, `AppModule`, shared `setupApp`, and Supertest. Its
   test-only routes exercise CORS, request IDs, validation errors, production
-  error masking, and throttling.
+  error masking, and throttling. The suite overrides the data source provider
+  so its checks run without PostgreSQL.
+- [Database integration config](../vitest.config.database.ts) uses dedicated
+  `TEST_DB_*` settings with dotenv files skipped. The [database suite](../test/database.integration-spec.ts)
+  uses the real `AppModule` connection, probes the migrated UUIDv7 function, and verifies
+  the pool closes on `app.close()`.
 - Use `pnpm test` and `pnpm test:e2e` for the respective suites. Use
   `pnpm build` and `pnpm lint` for the Nest build and type-aware Oxlint.
   Keep decorator metadata working when changing compilation or test setup.
 - Extend coverage with focused service and authorization tests and client-visible
   E2E cases as features arrive. Use isolated PostgreSQL integration tests for
-  migrations, constraints, and concurrent writes once the database is wired.
+  feature migrations, constraints, and concurrent writes.
 
 ## Architectural decisions
 
@@ -213,6 +244,7 @@ and role enforcement design depend on the approved
 | Established           | Retain NestJS on Express with native ESM and NodeNext. These are the existing runtime and compilation conventions.                                                                                                                                                   |
 | Established           | Keep typed configuration and shared HTTP behavior at the application boundary. The same setup is reusable by runtime and E2E entry points.                                                                                                                           |
 | Established direction | Use PostgreSQL and TypeORM for relational constraints and transactions. Use Swagger/OpenAPI for API discovery when integrated.                                                                                                                                       |
+| Established           | Execute migrations explicitly from the compiled ESM build. Use a dedicated PostgreSQL database for integration tests.                                                                                                                                                |
 | Proposed              | Add feature modules under `src/modules/` as product scope is approved. Start with feature-owned repositories and narrow provider exports.                                                                                                                            |
-| Open                  | Decide the migration command and execution point, test database provisioning, authentication and authorization implementation, and OpenAPI exposure policy before the affected work.                                                                                 |
+| Open                  | Decide authentication and authorization implementation and OpenAPI exposure policy before the affected work.                                                                                                                                                         |
 | Open                  | Decide health and readiness behavior, deployment and proxy topology, rate-limit storage requirements, and production observability after operational needs are defined. Evaluate any queues, cache, event bus, or real-time transport against approved requirements. |

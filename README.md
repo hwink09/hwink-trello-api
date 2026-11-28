@@ -34,15 +34,26 @@ $ pnpm install
 ## Compile and run the project
 
 For local development, copy `.env.example` to `.env.dev` and fill in
-`CLIENT_URL`, `DB_USERNAME`, `DB_PASSWORD`, and `DB_NAME`. Use comma-separated
-HTTP(S) origins for `CLIENT_URL` and `CORS_OTHER_URL`. Leave `CORS_OTHER_URL`
-empty if you do not need any extra origins.
+`CLIENT_URL`, `DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, and `DB_NAME`.
+Use comma-separated HTTP(S) origins for `CLIENT_URL` and `CORS_OTHER_URL`.
+Leave `CORS_OTHER_URL` empty if you do not need any extra origins.
 
-The application reads `.env.dev` before `.env` in development and `.env.prod`
-before `.env` in production. Environment variables supplied to the process
-take precedence over either file. `start:prod` defaults `NODE_ENV` to
-`production` before loading the application. When you launch the built app
-directly, set `NODE_ENV=production` in the runtime environment.
+Start the PostgreSQL 16 service before launching the app. The development
+Compose service publishes port `5432`, so keep `DB_HOST=localhost` and
+`DB_PORT=5432` when running the app on the host with this service.
+
+```bash
+docker compose --env-file .env.dev -f docker-compose.dev.yml up -d postgres
+```
+
+The app and migration CLI read `.env.dev` before `.env` in development and
+`.env.prod` before `.env` in production. Process environment variables take
+precedence over both files. Set `NODE_ENV=test` in the process to skip env
+files. `start:prod` defaults `NODE_ENV` to `production` before loading the
+application. When you launch the built app directly, set `NODE_ENV=production`
+in the runtime environment.
+
+Apply the [database migrations](#database-migrations) before starting the app.
 
 ```bash
 # development
@@ -56,6 +67,54 @@ $ pnpm run build
 $ pnpm run start:prod
 ```
 
+## Database migrations
+
+Run the scripts from the repository root. Use `pnpm typeorm --help` for direct
+CLI usage. `create` and `generate` take a path under `src/database/migrations/`
+with no extension. `create` writes a blank TypeScript migration for manual
+edits and needs no database connection.
+`generate` compares compiled feature entities with the configured database.
+Register feature entity classes in the shared `entities` list in
+`src/config/database/database.config.ts` so both Nest and the CLI use them.
+
+```bash
+pnpm migration:create src/database/migrations/AddFeature
+```
+
+To generate a migration from entity changes, use this command sequence.
+
+```bash
+pnpm build
+pnpm migration:generate src/database/migrations/AddFeature
+```
+
+Review the resulting `up` and `down` methods. Build again after adding or
+changing a migration so the CLI can discover it.
+
+```bash
+pnpm build
+pnpm migration:show
+pnpm migration:run
+```
+
+`show` lists applied and pending migrations and initializes the migration
+history table when needed. `run` applies pending migrations. When a rollback
+is needed, revert the last applied migration with `pnpm migration:revert`.
+These three commands take no positional arguments and use
+`dist/database/data-source.js` and the compiled migrations under
+`dist/database/migrations/`.
+
+Apply the migrations to a new database before using it. The initial migration
+installs `generate_uuid_v7()`, the PostgreSQL default for primary keys that
+inherit from `BaseEntity`.
+
+In production, ship the build and run `pnpm migration:show` and
+`pnpm migration:run` as an explicit deployment step with `NODE_ENV=production`
+and the target database settings. Production can use the prebuilt files and
+runtime dependencies. Application startup leaves schema synchronization and
+automatic migration execution disabled. See the
+[TypeORM migration workflow](https://typeorm.io/docs/migrations/executing/).
+
 ## Run tests
 
 ```bash
@@ -68,6 +127,14 @@ $ pnpm run test:e2e
 # test coverage
 $ pnpm run test:cov
 ```
+
+The unit and HTTP E2E suites run without PostgreSQL. For the integration
+suite, provision a dedicated PostgreSQL database and apply migrations with
+`pnpm build` and `pnpm migration:run` using that database as the target in
+`DB_*`. Then supply `TEST_DB_HOST`, `TEST_DB_PORT`, `TEST_DB_USERNAME`,
+`TEST_DB_PASSWORD`, and `TEST_DB_NAME` for the same database in the process
+environment and run `pnpm test:db`. The suite initializes the app, verifies
+that PostgreSQL generates UUIDv7, and closes the connection.
 
 ## Deployment
 

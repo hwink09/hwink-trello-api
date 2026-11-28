@@ -37,10 +37,10 @@ export const envSchema = z.object({
   DB_NAME: z.string().trim().min(1),
 
   // Database Connection Pool
-  // DB_POOL_MAX: z.coerce.number().default(10),
-  // DB_POOL_MIN: z.coerce.number().default(2),
-  // DB_POOL_CONNECTION_TIMEOUT_MS: z.coerce.number().default(5000),
-  // DB_POOL_IDLE_TIMEOUT_MS: z.coerce.number().default(30000),
+  DB_POOL_MAX: z.coerce.number().default(10),
+  DB_POOL_MIN: z.coerce.number().default(2),
+  DB_POOL_CONNECTION_TIMEOUT_MS: z.coerce.number().default(5000),
+  DB_POOL_IDLE_TIMEOUT_MS: z.coerce.number().default(30000),
 
   // Throttler
   THROTTLE_TTL_MS: z.coerce
@@ -62,8 +62,29 @@ export const envSchema = z.object({
 
 export type Env = z.infer<typeof envSchema>;
 
+const databaseEnvSchema = envSchema.pick({
+  NODE_ENV: true,
+  DB_HOST: true,
+  DB_PORT: true,
+  DB_USERNAME: true,
+  DB_PASSWORD: true,
+  DB_NAME: true,
+});
+
+export type DatabaseEnv = z.infer<typeof databaseEnvSchema>;
+
 export function validateEnv(config: Record<string, unknown>): Env {
-  const parsed = envSchema.safeParse(config);
+  return parseEnv(envSchema, config);
+}
+
+export function validateDatabaseEnv(
+  config: Record<string, unknown>,
+): DatabaseEnv {
+  return parseEnv(databaseEnvSchema, config);
+}
+
+function parseEnv<T>(schema: z.ZodType<T>, config: Record<string, unknown>): T {
+  const parsed = schema.safeParse(config);
   if (!parsed.success) {
     const issues = parsed.error.issues
       .map((i) => `  - ${i.path.join('.')}: ${i.message}`)

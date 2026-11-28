@@ -1,4 +1,4 @@
-import { validateEnv } from './env.validation.js';
+import { validateDatabaseEnv, validateEnv } from './env.validation.js';
 
 const requiredEnv = {
   CLIENT_URL: 'http://localhost:5173',
@@ -46,5 +46,42 @@ describe('validateEnv', () => {
     ['CORS_OTHER_URL', 'ftp://example.com'],
   ])('rejects unusable %s values', (key, value) => {
     expect(() => validateEnv({ ...requiredEnv, [key]: value })).toThrow(key);
+  });
+});
+
+describe('database environment validation', () => {
+  const databaseEnv = {
+    DB_HOST: ' localhost ',
+    DB_PORT: '5432',
+    DB_USERNAME: ' test ',
+    DB_PASSWORD: ' test password ',
+    DB_NAME: ' test ',
+  };
+
+  it('validates database settings independently of HTTP settings', () => {
+    expect(validateDatabaseEnv(databaseEnv)).toEqual({
+      NODE_ENV: 'development',
+      DB_HOST: 'localhost',
+      DB_PORT: 5432,
+      DB_USERNAME: 'test',
+      DB_PASSWORD: ' test password ',
+      DB_NAME: 'test',
+    });
+  });
+
+  it.each([
+    ['DB_HOST', ' '],
+    ['DB_PORT', undefined],
+    ['DB_PORT', '0'],
+    ['DB_PORT', '65536'],
+    ['DB_PORT', '5432.5'],
+    ['DB_USERNAME', undefined],
+    ['DB_PASSWORD', ''],
+    ['DB_NAME', ' '],
+  ])('rejects unusable %s values in Nest and the CLI', (key, value) => {
+    expect(() => validateEnv({ ...requiredEnv, [key]: value })).toThrow(key);
+    expect(() => validateDatabaseEnv({ ...databaseEnv, [key]: value })).toThrow(
+      key,
+    );
   });
 });

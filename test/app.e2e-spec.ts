@@ -9,8 +9,10 @@ import {
 import { ConfigService } from '@nestjs/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
+import { getDataSourceToken } from '@nestjs/typeorm';
 import { IsNotEmpty, IsString } from 'class-validator';
 import request from 'supertest';
+import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module.js';
 import { setupApp } from '../src/bootstrap/setup-app.js';
 import type { Env } from '../src/config/env.validation.js';
@@ -48,7 +50,10 @@ describe('HTTP setup (e2e)', () => {
     const module = await Test.createTestingModule({
       imports: [AppModule],
       controllers: [SetupProbeController],
-    }).compile();
+    })
+      .overrideProvider(getDataSourceToken())
+      .useValue(new DataSource({ type: 'postgres' }))
+      .compile();
 
     app = module.createNestApplication<NestExpressApplication>();
     config = app.get(ConfigService);
